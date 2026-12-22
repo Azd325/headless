@@ -165,19 +165,25 @@ say "the installer is up; installing NixOS on $DISK"
 # nixos-anywhere signs in without checking host keys (its own SSH options
 # come first and win); the check above, against the pinned key, is what
 # makes sure this is the machine's installer.
-# nixos-anywhere reads a key given with -i itself (ssh-keygen -y, no
-# terminal), so a key with a passphrase fails there even when ssh-agent
-# holds it. Without -i it makes its own key and adds it to the installer
-# through ssh-agent, where load_config made sure such a key is loaded.
-# It would take an SSH_PRIVATE_KEY from the environment in place of its
-# own key, so the call runs without one.
-key=(-i "$SSH_KEY")
-ssh-keygen -y -P '' -f "$SSH_KEY" > /dev/null 2>&1 || key=()
-env -u SSH_PRIVATE_KEY "${NIXF[@]}" run "$NIXOS_ANYWHERE" -- \
+# nixos-anywhere reads the key given with -i itself (ssh-keygen -y, no
+# terminal), so it cannot use a key with a passphrase, even one ssh-agent
+# holds; left without -i, it signs in with whatever ssh-agent offers, and
+# unrelated keys there can use up the installer's sign-in attempts. So a
+# key with a passphrase adds a key made for this install only, over the
+# checked connection above, and nixos-anywhere gets that one. It stays in
+# $tmp here and in the installer's memory there, gone at its restart.
+install_key="$SSH_KEY"
+if ! ssh-keygen -y -P '' -f "$SSH_KEY" > /dev/null 2>&1; then
+  install_key="$tmp/install-key"
+  ssh-keygen -q -t ed25519 -N '' -C headless-install -f "$install_key"
+  root_on 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' < "$install_key.pub" \
+    || die "could not add the install key to the installer on $ADDRESS; the disk is unchanged, and restarting the machine brings its old system back"
+fi
+"${NIXF[@]}" run "$NIXOS_ANYWHERE" -- \
   --phases disko,install,reboot --copy-host-keys --build-on remote \
   --generate-hardware-config nixos-generate-config "$CONFIG/hardware-configuration.nix" \
   --extra-files "$tmp/extra" --flake "$(flake_ref "$CONFIG")#machine" \
-  ${key[@]+"${key[@]}"} --target-host "root@$ADDRESS" \
+  -i "$install_key" --target-host "root@$ADDRESS" \
   || die "nixos-anywhere failed (above). Restart the machine, from here with: ssh -o \"UserKnownHostsFile=\\\"$KNOWN_HOSTS\\\"\" -i \"$SSH_KEY\" root@$ADDRESS reboot (the installer has the same host key and lets your key sign in as root). If the install had not yet erased the disk, its old system comes back and install-nixos.sh can run again; otherwise it needs NixOS installed from a USB stick"
 if command -v git > /dev/null && [ -d "$CONFIG/.git" ]; then git -C "$CONFIG" add -A; fi
 

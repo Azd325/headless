@@ -143,11 +143,16 @@ jobs:
             sleep 5
           done
           if [ "${{ matrix.key }}" = passphrase ]; then
-            # Loaded in ssh-agent as SKILL.md asks; later steps reach the
-            # agent through SSH_AUTH_SOCK.
+            # Loaded in ssh-agent as SKILL.md asks, after six unrelated keys,
+            # enough to use up the installer's sign-in attempts if any step
+            # offered them; later steps reach the agent through SSH_AUTH_SOCK.
             openssl rand -base64 18 > secrets/key-pass
             ssh-keygen -q -t ed25519 -N "$(cat secrets/key-pass)" -f ~/.ssh/headless_test
             ssh-agent -a "$RUNNER_TEMP/agent.sock" > /dev/null
+            for i in 1 2 3 4 5 6; do
+              ssh-keygen -q -t ed25519 -N '' -f "secrets/other-$i"
+              SSH_AUTH_SOCK="$RUNNER_TEMP/agent.sock" ssh-add -q "secrets/other-$i"
+            done
             printf '#!/bin/sh\ncat "%s"\n' "$RUNNER_TEMP/secrets/key-pass" > secrets/askpass
             chmod 0700 secrets/askpass
             SSH_AUTH_SOCK="$RUNNER_TEMP/agent.sock" SSH_ASKPASS="$RUNNER_TEMP/secrets/askpass" SSH_ASKPASS_REQUIRE=force \
