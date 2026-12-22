@@ -169,9 +169,11 @@ say "the installer is up; installing NixOS on $DISK"
 # terminal), so a key with a passphrase fails there even when ssh-agent
 # holds it. Without -i it makes its own key and adds it to the installer
 # through ssh-agent, where load_config made sure such a key is loaded.
+# It would take an SSH_PRIVATE_KEY from the environment in place of its
+# own key, so the call runs without one.
 key=(-i "$SSH_KEY")
 ssh-keygen -y -P '' -f "$SSH_KEY" > /dev/null 2>&1 || key=()
-"${NIXF[@]}" run "$NIXOS_ANYWHERE" -- \
+env -u SSH_PRIVATE_KEY "${NIXF[@]}" run "$NIXOS_ANYWHERE" -- \
   --phases disko,install,reboot --copy-host-keys --build-on remote \
   --generate-hardware-config nixos-generate-config "$CONFIG/hardware-configuration.nix" \
   --extra-files "$tmp/extra" --flake "$(flake_ref "$CONFIG")#machine" \
