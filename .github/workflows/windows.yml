@@ -18,6 +18,9 @@ jobs:
     # (The runner cannot restart; the VM runs prove restarts.)
     runs-on: windows-2025
     timeout-minutes: 45
+    env:
+      # A key the machine's keys file holds before the first sign-in.
+      EXISTING_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMg+Zp59T0yRT/WjC7zc69ZS+jiEXcHH+DXvBC8caKlx laptop@home
     steps:
       - name: Keep the repository's line endings
         run: git config --global core.autocrlf false
@@ -49,6 +52,9 @@ jobs:
           Set-Service -Name sshd -StartupType Automatic
           Start-Service sshd
           Get-Service sshd
+          # Its last line without a line break, as a keys file written by hand
+          # or by another tool may end.
+          [IO.File]::WriteAllText("$env:ProgramData\ssh\administrators_authorized_keys", $env:EXISTING_KEY)
       - uses: Vampire/setup-wsl@v7.2.0
         with:
           distribution: Ubuntu-24.04
@@ -68,6 +74,32 @@ jobs:
           cp ~/win-config.journey.log ../ci-secrets/journey.log
           tar -C ~ -cf ../ci-secrets/win-config.tar win-config
           exit "$status"
+      - name: The key that was there is kept, and the keys file loses its last line break
+        shell: powershell
+        run: |
+          $f = "$env:ProgramData\ssh\administrators_authorized_keys"
+          if (@(Get-Content $f) -notcontains $env:EXISTING_KEY) { 'FAIL  the first sign-in lost the key that was there'; exit 1 }
+          'ok    the key that was there is still a line of its own'
+          # A keys file edited by hand or by another tool may lose its last line break.
+          [IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).TrimEnd([char[]]"`r`n"))
+      - name: A key added later signs in, though the keys file ends mid-line
+        shell: wsl-bash {0}
+        run: |
+          set -euo pipefail
+          ssh-keygen -q -t ed25519 -N '' -C later -f ~/.ssh/headless_later
+          python3 - ~/win-config/settings.json ~/.ssh/headless_later.pub <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1]))
+          s["sshKeys"].append(open(sys.argv[2]).read().strip())
+          json.dump(s, open(sys.argv[1], "w"), indent=2)
+          PY
+          skills/headless/scripts/windows/apply.sh ~/win-config
+          skills/headless/scripts/windows/verify.sh ~/win-config
+          for k in headless_test headless_later; do
+            ssh -n -F /dev/null -o IdentitiesOnly=yes -i ~/.ssh/"$k" -o BatchMode=yes \
+              -o UserKnownHostsFile="$HOME/win-config/known_hosts" headless@127.0.0.1 'exit 0'
+            echo "ok    $k signs in"
+          done
       - name: The password is in no log and nowhere it should not be
         if: always()
         shell: powershell
