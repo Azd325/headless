@@ -70,7 +70,7 @@ on() { ssh "${SSH_OPTS[@]}" "$LOGIN@$ADDRESS" "$@"; }
 # break; the key then starts a line of its own, or sshd reads the two as one.
 # When the last byte cannot be read, nothing is written.
 KEY_PROBE=true
-ADD_KEY_COMMAND='umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; IFS= read -r k; e="$(tail -c 1 ~/.ssh/authorized_keys)" || exit 1; grep -qxF "$k" ~/.ssh/authorized_keys || { [ -z "$e" ] || echo >> ~/.ssh/authorized_keys; printf "%s\n" "$k" >> ~/.ssh/authorized_keys; }'
+ADD_KEY_COMMAND='umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; IFS= read -r k; e="$(tail -c 1 ~/.ssh/authorized_keys)" || exit 1; grep -qxF "$k" ~/.ssh/authorized_keys || if [ -z "$e" ]; then printf "%s\n" "$k"; else printf "\n%s\n" "$k"; fi >> ~/.ssh/authorized_keys'
 HOST_KEY_FILE=/etc/ssh/ssh_host_ed25519_key.pub
 
 # key_works: true when key sign-in works. need_key: stop unless it does.

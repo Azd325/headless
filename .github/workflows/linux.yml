@@ -69,16 +69,19 @@ jobs:
           jq --arg k "$(cat ~/.ssh/headless_later.pub)" '.sshKeys += [$k]' "$cfg/settings.json" > "$RUNNER_TEMP/settings.json"
           mv "$RUNNER_TEMP/settings.json" "$cfg/settings.json"
           skills/headless/scripts/linux/apply.sh "$cfg" 2>&1 | tee -a "$cfg.journey.log"
-          for k in headless_test headless_later; do
-            ssh -n -F /dev/null -o IdentitiesOnly=yes -i ~/.ssh/"$k" -o BatchMode=yes \
-              -o UserKnownHostsFile="$cfg/known_hosts" headless@127.0.0.1 true
-            echo "ok    $k signs in" | tee -a "$cfg.journey.log"
-          done
           skills/headless/scripts/linux/apply.sh "$cfg" 2>&1 | tee -a "$cfg.journey.log" "$RUNNER_TEMP/apply-again.log"
           if grep -q 'headless: changed:' "$RUNNER_TEMP/apply-again.log"; then
             echo "FAIL  applying again changed something" | tee -a "$cfg.journey.log"; exit 1
           fi
           echo "ok    applying again changes nothing" | tee -a "$cfg.journey.log"
+          # Every key here signs in: the journey's, the later one, and any key
+          # a test machine's keys file held before the first sign-in.
+          for pub in ~/.ssh/headless_*.pub; do
+            k="${pub%.pub}"
+            ssh -n -F /dev/null -o IdentitiesOnly=yes -i "$k" -o BatchMode=yes \
+              -o UserKnownHostsFile="$cfg/known_hosts" headless@127.0.0.1 true
+            echo "ok    ${k##*/} signs in" | tee -a "$cfg.journey.log"
+          done
       - name: The password is in no log
         if: always()
         run: |
