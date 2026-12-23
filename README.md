@@ -200,9 +200,9 @@ file whose last line has no line break, and installs NixOS with
 nixos-anywhere on an x86_64 Ubuntu virtual machine there, then applies,
 restarts and verifies it. The `windows` workflow checks every PowerShell
 file parses, then runs the Windows journey on a GitHub-hosted Windows Server
-runner over SSH to itself, from Ubuntu under WSL, with a keys file whose last
-line has no line break, and adds a key to it again. Each checks its log never
-holds the password.
+runner over SSH to itself, from Ubuntu under WSL, starting from a keys file
+that holds another key on a last line with no line break, and adds a key to
+it again. Each checks its log never holds the password.
 
 Pull requests to `main` are raised through
 [no-mistakes](https://github.com/kunchenguid/no-mistakes): the

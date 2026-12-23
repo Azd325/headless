@@ -74,6 +74,11 @@ jobs:
               -o UserKnownHostsFile="$cfg/known_hosts" headless@127.0.0.1 true
             echo "ok    $k signs in" | tee -a "$cfg.journey.log"
           done
+          skills/headless/scripts/linux/apply.sh "$cfg" 2>&1 | tee -a "$cfg.journey.log" "$RUNNER_TEMP/apply-again.log"
+          if grep -q 'headless: changed:' "$RUNNER_TEMP/apply-again.log"; then
+            echo "FAIL  applying again changed something" | tee -a "$cfg.journey.log"; exit 1
+          fi
+          echo "ok    applying again changes nothing" | tee -a "$cfg.journey.log"
       - name: The password is in no log
         if: always()
         run: |
