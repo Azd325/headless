@@ -59,7 +59,9 @@ for k in "${KEYS[@]}"; do
   if ! grep -qxF "$k" "$ak"; then
     # A keys file written by hand or by another tool may end without a line
     # break; the key then starts a line of its own, or sshd reads the two as one.
-    [ -z "$(tail -c 1 "$ak")" ] || echo >> "$ak"
+    # An assignment, so that set -e stops here when the read fails.
+    last="$(tail -c 1 "$ak")"
+    [ -z "$last" ] || echo >> "$ak"
     printf '%s\n' "$k" >> "$ak"
     changed "added a key to $ak"
   fi

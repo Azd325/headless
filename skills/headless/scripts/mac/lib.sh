@@ -68,8 +68,9 @@ on() { ssh "${SSH_OPTS[@]}" "$LOGIN@$ADDRESS" "$@"; }
 # keeps its ed25519 host key, for the user to compare.
 # A keys file written by hand or by another tool may end without a line
 # break; the key then starts a line of its own, or sshd reads the two as one.
+# When the last byte cannot be read, nothing is written.
 KEY_PROBE=true
-ADD_KEY_COMMAND='umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; IFS= read -r k; grep -qxF "$k" ~/.ssh/authorized_keys || { [ -z "$(tail -c 1 ~/.ssh/authorized_keys)" ] || echo >> ~/.ssh/authorized_keys; printf "%s\n" "$k" >> ~/.ssh/authorized_keys; }'
+ADD_KEY_COMMAND='umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; IFS= read -r k; e="$(tail -c 1 ~/.ssh/authorized_keys)" || exit 1; grep -qxF "$k" ~/.ssh/authorized_keys || { [ -z "$e" ] || echo >> ~/.ssh/authorized_keys; printf "%s\n" "$k" >> ~/.ssh/authorized_keys; }'
 HOST_KEY_FILE=/etc/ssh/ssh_host_ed25519_key.pub
 
 # key_works: true when key sign-in works. need_key: stop unless it does.
